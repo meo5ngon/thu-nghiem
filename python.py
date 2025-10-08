@@ -183,3 +183,60 @@ if uploaded_file is not None:
 
 else:
     st.info("Vui lòng tải lên file Excel để bắt đầu phân tích.")
+# --- Chức năng 6: Khung Chat Hỏi - Đáp với AI ---
+st.markdown("---")
+st.subheader("💬 Trò chuyện với AI về Báo cáo Tài chính")
+
+# Khởi tạo lịch sử chat
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+# Hiển thị lịch sử chat
+for chat in st.session_state.chat_history:
+    with st.chat_message(chat["role"]):
+        st.markdown(chat["content"])
+
+# Nhập tin nhắn người dùng
+user_input = st.chat_input("Nhập câu hỏi của bạn về tài chính, phân tích, hay số liệu...")
+
+if user_input:
+    # Lưu tin nhắn người dùng
+    st.session_state.chat_history.append({"role": "user", "content": user_input})
+    with st.chat_message("user"):
+        st.markdown(user_input)
+
+    api_key = st.secrets.get("GEMINI_API_KEY")
+
+    if api_key:
+        try:
+            client = genai.Client(api_key=api_key)
+            model_name = 'gemini-2.5-flash'
+
+            # Ghép toàn bộ lịch sử chat để giữ ngữ cảnh
+            chat_context = "\n".join(
+                [f"{msg['role']}: {msg['content']}" for msg in st.session_state.chat_history]
+            )
+
+            prompt = f"""
+            Bạn là một chuyên gia tài chính và kế toán doanh nghiệp.
+            Dưới đây là cuộc trò chuyện với người dùng về báo cáo tài chính.
+            Hãy trả lời một cách chi tiết, dễ hiểu, bằng tiếng Việt.
+
+            {chat_context}
+            """
+
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt
+            )
+
+            ai_reply = response.text.strip()
+            st.session_state.chat_history.append({"role": "assistant", "content": ai_reply})
+
+            with st.chat_message("assistant"):
+                st.markdown(ai_reply)
+
+        except Exception as e:
+            st.error(f"Lỗi khi gọi AI Chat: {e}")
+    else:
+        st.error("Không tìm thấy khóa API. Vui lòng cấu hình 'GEMINI_API_KEY' trong Streamlit Secrets.")
